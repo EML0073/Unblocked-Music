@@ -27,7 +27,7 @@ export default async (req) => {
         title: data.title || "YouTube video",
         author: data.author || "",
         duration: Number(data.lengthSeconds || 0),
-        thumbnail: data.videoThumbnails?.find(t => t.quality === "maxres")?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
         audioUrl: audio.url,
         audioType: audio.type,
         type: classify(data)
