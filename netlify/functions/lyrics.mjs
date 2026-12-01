@@ -70,12 +70,19 @@ function normalizeLyrics(data, source) {
   if (typeof plain !== "string") plain = "";
   if (typeof synced !== "string") synced = "";
   if (!synced && typeof root.ttml === "string") synced = ttmlToLrc(root.ttml);
-  const lineItems = root.lines || lyricObject.lines;
+  if (!synced && typeof root.lyrics === "string" && /<tt\b|<p\b/i.test(root.lyrics)) synced = ttmlToLrc(root.lyrics);
+  const lineItems = root.lines || lyricObject.lines || (Array.isArray(root.lyrics) ? root.lyrics : null);
   if (!synced && Array.isArray(lineItems)) {
     const rows = lineItems.map(line => {
       const ms = Number(line.startTimeMs ?? line.start_time_ms ?? line.timeMs);
-      const sec = Number(line.startTime ?? line.time ?? (Number.isFinite(ms) ? ms / 1000 : NaN));
-      const text = String(line.words ?? line.text ?? line.lyrics ?? "").trim();
+      const rawTime = line.startTime ?? line.time ?? line.timestamp;
+      let sec = Number(rawTime ?? (Number.isFinite(ms) ? ms / 1000 : NaN));
+      if (!Number.isFinite(sec) && typeof rawTime === "string") {
+        const parts = rawTime.match(/(?:(\d+):)?(\d{2}):(\d{2})(?:\.(\d+))?/);
+        if (parts) sec = Number(parts[1] || 0) * 3600 + Number(parts[2]) * 60 + Number(parts[3]) + Number("0." + (parts[4] || "0"));
+      }
+      const rawText = line.words ?? line.text ?? line.lyrics ?? "";
+      const text = (Array.isArray(rawText) ? rawText.map(word => typeof word === "string" ? word : (word.text || word.word || "")).join("") : String(rawText)).trim();
       if (!text || !Number.isFinite(sec)) return null;
       const minutes = Math.floor(sec / 60), seconds = (sec % 60).toFixed(2).padStart(5, "0");
       return "[" + String(minutes).padStart(2, "0") + ":" + seconds + "]" + text;
