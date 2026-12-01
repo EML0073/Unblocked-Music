@@ -1,29 +1,176 @@
+const lyricInstances = [
+  "https://invidious.schenkel.eti.br",
+  "https://invidious.kemonomimi.nl",
+  "https://yt.chocolatemoo53.com",
+  "https://eu.yt.chocolatemoo53.com"
+];
+const memoryCache = new Map();
+
 export default async (req) => {
   const url = new URL(req.url);
-  const title = (url.searchParams.get("title") || "").trim();
-  const rawArtist = (url.searchParams.get("artist") || "").trim();
+  const title = cleanTitle(url.searchParams.get("title") || "");
+  const artist = (url.searchParams.get("artist") || "").replace(/\s+-\s+Topic$/i, "").trim();
+  const videoId = url.searchParams.get("id") || "";
+  const duration = Number(url.searchParams.get("duration") || 0);
   if (!title) return Response.json({ error: "Missing track title" }, { status: 400 });
 
-  const artist = rawArtist.replace(/\s+-\s+Topic$/i, "").trim();
-  const queries = [artist, ""].filter((value, index, list) => list.indexOf(value) === index);
-  for (const artistName of queries) {
-    try {
-      const params = new URLSearchParams({ track_name: title });
-      if (artistName) params.set("artist_name", artistName);
-      const response = await fetch("https://lrclib.net/api/search?" + params.toString(), {
-        headers: { "User-Agent": "Musikea/1.0 (lyrics lookup)" },
-        signal: AbortSignal.timeout(9000)
-      });
-      if (!response.ok) continue;
-      const results = await response.json();
-      const match = Array.isArray(results) ? results.find(x => x.syncedLyrics || x.plainLyrics) : null;
-      if (match) return Response.json({
-        source: "LRCLIB",
-        syncedLyrics: match.syncedLyrics || "",
-        plainLyrics: match.plainLyrics || "",
-        instrumental: !!match.instrumental
-      }, { headers: { "Cache-Control": "public, max-age=3600" } });
-    } catch {}
-  }
-  return Response.json({ error: "Lyrics not found for this track." }, { status: 404 });
+  const cacheKey = [title, artist, videoId].join("|").toLowerCase();
+  const cached = memoryCache.get(cacheKey);
+  if (cached && cached.until > Date.now()) return Response.json(cached.data, cacheHeaders);
+
+  const syncedTasks = [
+    lrclibLyrics(title, artist, duration, true),
+    lyricsPlus(title, artist, duration),
+    ...(videoId && /^[\w-]{11}$/.test(videoId) ? [youtubeCaptions(videoId)] : [])
+  ];
+  const plainTasks = [
+    lrclibLyrics(title, artist, duration, false),
+    lyricsOvh(title, artist)
+  ];
+
+  const synced = await Promise.race([
+    Promise.any(syncedTasks).catch(() => null),
+    delay(4800).then(() => null)
+  ]);
+  if (synced?.syncedLyrics) return respond(cacheKey, synced);
+
+  const plain = await Promise.race([
+    Promise.any(plainTasks).catch(() => null),
+    delay(4500).then(() => null)
+  ]);
+  const result = plain || synced;
+  if (result && (result.plainLyrics || result.syncedLyrics)) return respond(cacheKey, result);
+
+  return Response.json({ error: "Lyrics not found for this track." }, {
+    status: 404,
+    headers: { "Cache-Control": "public, max-age=900" }
+  });
 };
+
+function respond(key, data) {
+  memoryCache.set(key, { data, until: Date.now() + 6 * 60 * 60 * 1000 });
+  return Response.json(data, cacheHeaders);
+}
+const cacheHeaders = { "Cache-Control": "public, max-age=21600, stale-while-revalidate=86400" };
+function delay(ms) { return new Promise(resolve => setTimeout(() => resolve(null), ms)); }
+
+function cleanTitle(value) {
+  return String(value).replace(/\s*[-|–]\s*(official\s*)?(audio|video|music video|lyric video|lyrics|visualizer|4k|hd).*$/i, "")
+    .replace(/\s*\((official|lyrics?|audio|video|visualizer|hd|4k)[^)]*\)/ig, "")
+    .replace(/\s*\[[^\]]*(official|lyrics?|audio|video|visualizer|hd|4k)[^\]]*\]/ig, "")
+    .replace(/\s+/g, " ").trim();
+}
+
+function normalizeLyrics(data, source) {
+  if (!data || typeof data !== "object") return null;
+  let synced = data.syncedLyrics || data.synced_lyrics || data.lrc || "";
+  let plain = data.plainLyrics || data.plain_lyrics || data.lyrics || data.text || "";
+  if (typeof plain !== "string") plain = "";
+  if (typeof synced !== "string") synced = "";
+  if (!synced && Array.isArray(data.lines)) {
+    const rows = data.lines.map(line => {
+      const ms = Number(line.startTimeMs ?? line.start_time_ms ?? line.timeMs);
+      const sec = Number(line.startTime ?? line.time ?? (Number.isFinite(ms) ? ms / 1000 : NaN));
+      const text = String(line.words ?? line.text ?? line.lyrics ?? "").trim();
+      if (!text || !Number.isFinite(sec)) return null;
+      const minutes = Math.floor(sec / 60), seconds = (sec % 60).toFixed(2).padStart(5, "0");
+      return `[${String(minutes).padStart(2, "0")}:${seconds}]${text}`;
+    }).filter(Boolean);
+    synced = rows.join("\n");
+  }
+  if (!synced && typeof data.lyrics === "string" && /\[\d{1,2}:\d{2}/.test(data.lyrics)) synced = data.lyrics;
+  if (!plain && synced) plain = synced.replace(/^\[\d{1,2}:\d{2}(?:\.\d+)?\]/gm, "").trim();
+  if (!synced && !plain) return null;
+  return { source, syncedLyrics: synced, plainLyrics: plain, instrumental: !!data.instrumental };
+}
+
+async function fetchJson(url, timeout = 5200, headers = {}) {
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Musikea/1.0", ...headers }, signal: AbortSignal.timeout(timeout) });
+  if (!response.ok) throw new Error("Lyrics provider unavailable");
+  return response.json();
+}
+
+async function lrclibLyrics(title, artist, duration, syncedOnly) {
+  const variants = [...new Set([title, cleanTitle(title)].filter(Boolean))];
+  const tasks = variants.map(async name => {
+    const params = new URLSearchParams({ track_name: name });
+    if (artist) params.set("artist_name", artist);
+    if (duration > 0) params.set("duration", String(Math.round(duration)));
+    const data = await fetchJson("https://lrclib.net/api/search?" + params, 5500);
+    if (!Array.isArray(data)) throw new Error("No lyrics");
+    const scored = data.map(item => {
+      const track = String(item.trackName || "").toLowerCase();
+      const by = String(item.artistName || "").toLowerCase();
+      const titleScore = track === name.toLowerCase() ? 4 : track.includes(name.toLowerCase()) || name.toLowerCase().includes(track) ? 2 : 0;
+      const artistScore = !artist ? 0 : by === artist.toLowerCase() ? 3 : by.includes(artist.toLowerCase()) || artist.toLowerCase().includes(by) ? 1 : -2;
+      const durationScore = duration && item.duration ? Math.max(-2, 2 - Math.abs(Number(item.duration) - duration) / 5) : 0;
+      return { item, score: titleScore + artistScore + durationScore };
+    }).sort((a,b) => b.score - a.score);
+    for (const { item } of scored) {
+      const normalized = normalizeLyrics(item, "LRCLIB");
+      if (normalized && (!syncedOnly || normalized.syncedLyrics)) return normalized;
+    }
+    throw new Error("No matching LRCLIB lyrics");
+  });
+  return Promise.any(tasks);
+}
+
+async function lyricsPlus(title, artist, duration) {
+  if (!artist) throw new Error("Artist required");
+  const params = new URLSearchParams({ title, artist });
+  if (duration > 0) params.set("duration", String(duration));
+  const data = await fetchJson("https://lyricsplus.prjktla.my.id/v2/lyrics/get?" + params, 6000, {
+    "X-Client-Package": "Musikea <https://github.com/EML0073/musikea>"
+  });
+  const result = normalizeLyrics(data, "LyricsPlus");
+  if (!result?.syncedLyrics) throw new Error("No synced LyricsPlus lyrics");
+  return result;
+}
+
+async function lyricsOvh(title, artist) {
+  if (!artist) throw new Error("Artist required");
+  const url = "https://api.lyrics.ovh/v1/" + encodeURIComponent(artist) + "/" + encodeURIComponent(title);
+  const data = await fetchJson(url, 5500);
+  const plainLyrics = String(data.lyrics || "").trim();
+  if (!plainLyrics) throw new Error("No lyrics");
+  return { source: "Lyrics.ovh", syncedLyrics: "", plainLyrics, instrumental: false };
+}
+
+async function youtubeCaptions(videoId) {
+  const tasks = lyricInstances.map(async host => {
+    const data = await fetchJson(`${host}/api/v1/captions/${videoId}`, 5000);
+    const captions = data.captions || [];
+    if (!captions.length) throw new Error("No captions");
+    const chosen = captions.find(x => /^en/i.test(x.languageCode || "")) || captions[0];
+    const captionUrl = new URL(chosen.url, host).href;
+    const response = await fetch(captionUrl, { headers: { "User-Agent": "Musikea/1.0" }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error("Caption fetch failed");
+    const vtt = await response.text();
+    const syncedLyrics = vttToLrc(vtt);
+    if (!syncedLyrics) throw new Error("Empty captions");
+    const plainLyrics = syncedLyrics.replace(/^\[\d{2}:\d{2}\.\d{2}\]/gm, "").trim();
+    return { source: "YouTube captions (" + (chosen.label || chosen.languageCode || "auto") + ")", syncedLyrics, plainLyrics, instrumental: false };
+  });
+  return Promise.any(tasks);
+}
+
+function vttToLrc(vtt) {
+  const lines = String(vtt).replace(/\r/g, "").split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{3})\s+-->\s+/);
+    if (!match) continue;
+    const total = (Number(match[1] || 0) * 3600) + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
+    const text = [];
+    for (let j = i + 1; j < lines.length && lines[j].trim(); j++) {
+      if (/^(NOTE|STYLE|REGION)/.test(lines[j])) break;
+      text.push(lines[j].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim());
+    }
+    const clean = text.join(" ").trim();
+    if (clean) {
+      const minutes = Math.floor(total / 60), seconds = (total % 60).toFixed(2).padStart(5, "0");
+      out.push(`[${String(minutes).padStart(2, "0")}:${seconds}]${clean}`);
+    }
+  }
+  return out.join("\n");
+}
