@@ -48,9 +48,9 @@ export default async (req) => {
 
 function normalizeChannelId(value) {
   const raw = String(value || "").trim();
-  const urlMatch = raw.match(/(?:youtube\\.com)?\\/(?:channel\\/)?(@[\\w.-]+|UC[\\w-]+)/i);
+  const urlMatch = raw.match(/(?:youtube\.com)?\/(?:channel\/)?(@[\w.-]+|UC[\w-]+)/i);
   if (urlMatch) return urlMatch[1];
-  return raw.replace(/^\\/+|\\/+$/g, "").replace(/^channel\\//i, "");
+  return raw.replace(/^\/+|\/+$/g, "").replace(/^channel\//i, "");
 }
 
 function classify(item) {
