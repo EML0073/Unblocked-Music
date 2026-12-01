@@ -23,22 +23,15 @@ export default async (req) => {
     lyricsPlus(title, artist, duration),
     ...(videoId && /^[\w-]{11}$/.test(videoId) ? [youtubeCaptions(videoId)] : [])
   ];
-  const plainTasks = [
-    lrclibLyrics(title, artist, duration, false),
-    lyricsOvh(title, artist)
-  ];
-
-  const synced = await Promise.race([
-    Promise.any(syncedTasks).catch(() => null),
-    delay(4800).then(() => null)
-  ]);
+  const plainTasks = [lrclibLyrics(title, artist, duration, false), lyricsOvh(title, artist)];
+  const syncedLookup = Promise.any(syncedTasks).catch(() => null);
+  const plainLookup = Promise.any(plainTasks).catch(() => null);
+  const synced = await Promise.race([syncedLookup, delay(1800)]);
   if (synced?.syncedLyrics) return respond(cacheKey, synced);
-
-  const plain = await Promise.race([
-    Promise.any(plainTasks).catch(() => null),
-    delay(4500).then(() => null)
-  ]);
-  const result = plain || synced;
+  const plain = await Promise.race([plainLookup, delay(3200)]);
+  if (plain) return respond(cacheKey, plain);
+  const lateSynced = await Promise.race([syncedLookup, delay(1800)]);
+  const result = lateSynced || synced;
   if (result && (result.plainLyrics || result.syncedLyrics)) return respond(cacheKey, result);
 
   return Response.json({ error: "Lyrics not found for this track." }, {
@@ -63,25 +56,29 @@ function cleanTitle(value) {
 
 function normalizeLyrics(data, source) {
   if (!data || typeof data !== "object") return null;
-  let synced = data.syncedLyrics || data.synced_lyrics || data.lrc || "";
-  let plain = data.plainLyrics || data.plain_lyrics || data.lyrics || data.text || "";
+  const root = data.data || data.result || data;
+  const lyricObject = root.lyrics && typeof root.lyrics === "object" ? root.lyrics : {};
+  let synced = root.syncedLyrics || root.synced_lyrics || root.lrc || lyricObject.syncedLyrics || lyricObject.lrc || "";
+  let plain = root.plainLyrics || root.plain_lyrics || (typeof root.lyrics === "string" ? root.lyrics : "") || root.text || lyricObject.plainLyrics || "";
   if (typeof plain !== "string") plain = "";
   if (typeof synced !== "string") synced = "";
-  if (!synced && Array.isArray(data.lines)) {
-    const rows = data.lines.map(line => {
+  if (!synced && typeof root.ttml === "string") synced = ttmlToLrc(root.ttml);
+  const lineItems = root.lines || lyricObject.lines;
+  if (!synced && Array.isArray(lineItems)) {
+    const rows = lineItems.map(line => {
       const ms = Number(line.startTimeMs ?? line.start_time_ms ?? line.timeMs);
       const sec = Number(line.startTime ?? line.time ?? (Number.isFinite(ms) ? ms / 1000 : NaN));
       const text = String(line.words ?? line.text ?? line.lyrics ?? "").trim();
       if (!text || !Number.isFinite(sec)) return null;
       const minutes = Math.floor(sec / 60), seconds = (sec % 60).toFixed(2).padStart(5, "0");
-      return `[${String(minutes).padStart(2, "0")}:${seconds}]${text}`;
+      return "[" + String(minutes).padStart(2, "0") + ":" + seconds + "]" + text;
     }).filter(Boolean);
     synced = rows.join("\n");
   }
-  if (!synced && typeof data.lyrics === "string" && /\[\d{1,2}:\d{2}/.test(data.lyrics)) synced = data.lyrics;
+  if (!synced && typeof root.lyrics === "string" && /\[\d{1,2}:\d{2}/.test(root.lyrics)) synced = root.lyrics;
   if (!plain && synced) plain = synced.replace(/^\[\d{1,2}:\d{2}(?:\.\d+)?\]/gm, "").trim();
   if (!synced && !plain) return null;
-  return { source, syncedLyrics: synced, plainLyrics: plain, instrumental: !!data.instrumental };
+  return { source, syncedLyrics: synced, plainLyrics: plain, instrumental: !!root.instrumental };
 }
 
 async function fetchJson(url, timeout = 5200, headers = {}) {
@@ -152,6 +149,20 @@ async function youtubeCaptions(videoId) {
     return { source: "YouTube captions (" + (chosen.label || chosen.languageCode || "auto") + ")", syncedLyrics, plainLyrics, instrumental: false };
   });
   return Promise.any(tasks);
+}
+
+function ttmlToLrc(ttml) {
+  const out = [];
+  const pattern = /<p\b[^>]*(?:begin|start)=["']([^"']+)["'][^>]*>([\s\S]*?)<\/p>/gi;
+  for (const match of String(ttml).matchAll(pattern)) {
+    const time = match[1].match(/(?:(\d+):)?(\d{2}):(\d{2})(?:\.(\d+))?/);
+    if (!time) continue;
+    const seconds = Number(time[1] || 0) * 3600 + Number(time[2]) * 60 + Number(time[3]) + Number("0." + (time[4] || "0"));
+    const minutes = Math.floor(seconds / 60), remainder = (seconds % 60).toFixed(2).padStart(5, "0");
+    const text = match[2].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+    if (text) out.push("[" + String(minutes).padStart(2, "0") + ":" + remainder + "]" + text);
+  }
+  return out.join("\n");
 }
 
 function vttToLrc(vtt) {
