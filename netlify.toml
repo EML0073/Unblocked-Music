@@ -14,3 +14,8 @@
   from = "/api/stream"
   to = "/.netlify/functions/stream"
   status = 200
+
+[[redirects]]
+  from = "/api/lyrics"
+  to = "/.netlify/functions/lyrics"
+  status = 200
