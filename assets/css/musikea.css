@@ -175,3 +175,6 @@ body.light-theme .bar-right button{color:var(--muted)}
  .eq-bands .eq-band label{font-size:8px}
  .eq-scale{font-size:8px;width:21px}
 }
+
+/* Preserve the full-size artwork while clipping only the wordmark in compact navigation */
+.sidebar-collapsed .sidebar .brand-logo{flex:none!important}
