@@ -22,7 +22,7 @@ export default async (req) => {
 
   const lookups = instances.map(async host => {
     const response = await fetch(`${host}/api/v1/search?q=${encodeURIComponent(q)}&type=${mode}`, {
-      headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "UNBLOCKEDmusic/1.0" },
       signal: AbortSignal.timeout(5200)
     });
     if (!response.ok) throw new Error("Search host unavailable");
