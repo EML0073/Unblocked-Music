@@ -96,7 +96,7 @@ function normalizeLyrics(data, source) {
 }
 
 async function fetchJson(url, timeout = 5200, headers = {}) {
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Musikea/1.0", ...headers }, signal: AbortSignal.timeout(timeout) });
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "UNBLOCKEDmusic/1.0", ...headers }, signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error("Lyrics provider unavailable");
   return response.json();
 }
@@ -131,7 +131,7 @@ async function lyricsPlus(title, artist, duration) {
   const params = new URLSearchParams({ title, artist });
   if (duration > 0) params.set("duration", String(duration));
   const data = await fetchJson("https://lyricsplus.prjktla.my.id/v2/lyrics/get?" + params, 6000, {
-    "X-Client-Package": "Musikea <https://github.com/EML0073/musikea>"
+    "X-Client-Package": "UNBLOCKEDmusic <https://github.com/EML0073/Unblocked-Music>"
   });
   const result = normalizeLyrics(data, "LyricsPlus");
   if (!result?.syncedLyrics) throw new Error("No synced LyricsPlus lyrics");
@@ -154,7 +154,7 @@ async function youtubeCaptions(videoId) {
     if (!captions.length) throw new Error("No captions");
     const chosen = captions.find(x => /lyrics|song/i.test(x.label || "")) || captions.find(x => /^en/i.test(x.languageCode || "")) || captions[0];
     const captionUrl = new URL(chosen.url, host).href;
-    const response = await fetch(captionUrl, { headers: { "User-Agent": "Musikea/1.0" }, signal: AbortSignal.timeout(5000) });
+    const response = await fetch(captionUrl, { headers: { "User-Agent": "UNBLOCKEDmusic/1.0" }, signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error("Caption fetch failed");
     const vtt = await response.text();
     const syncedLyrics = vttToLrc(vtt);
