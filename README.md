@@ -2,6 +2,23 @@
 
 Musikea is a YouTube search and listening interface.
 
+## Project structure
+
+- `index.html`: main app, player, home, search, library and settings.
+- `explorar.html`: dedicated discovery page with genre, language and content-type filters.
+- `acerca.html`: project information and contact details.
+- `privacidad.html`: privacy and local-data information.
+- `assets/css/musikea.css`: shared application styles.
+- `assets/css/pages.css`: styles for standalone pages.
+- `assets/js/app.js`: main application, player, library and translations.
+- `assets/js/explore.js`: discovery page search and result rendering.
+- `assets/js/pages.js`: shared translations for standalone pages.
+- `netlify/functions/`: serverless search, channel, stream and lyrics endpoints.
+
+## Discovery filters
+
+The search page and `explorar.html` support content type (music, podcasts and videos), music genre, and language-oriented searches. Genre and language selections are added to the search terms sent to the Invidious-compatible search service. These providers do not consistently expose structured genre or language metadata for every result, so the filters guide the search rather than guarantee an exact metadata match. Content-type labels are also heuristic.
+
 ## Deploy on Netlify
 
 1. Import `EML0073/musikea` from GitHub in Netlify.
@@ -18,7 +35,7 @@ The audio resolver and search function use public Invidious-compatible instances
 - Audio is played through an HTML audio element using a resolved audio stream.
 - Clicking the artwork switches to the official YouTube embedded video player; clicking again returns to the cover and resumes audio near the same timestamp.
 - The video player has no visible controls and does not receive pointer interaction.
-- Content labels (MUSIC, PODCAST, VIDEO) are heuristic labels based on available title/author metadata and may not always be correct.
+- Favorites, playlists, listening history, language preferences and blocked items are stored in the browser's local storage.
 
 ## Important
 
