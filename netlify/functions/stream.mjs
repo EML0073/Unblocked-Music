@@ -9,7 +9,9 @@ export default async (req) => {
   const id = new URL(req.url).searchParams.get("id") || "";
   if (!/^[\w-]{11}$/.test(id)) return Response.json({ error: "Invalid YouTube video ID" }, { status: 400 });
 
-  const attempt = Math.max(0, Number(new URL(req.url).searchParams.get("retry") || 0));
+  const requestUrl = new URL(req.url);
+  const attempt = Math.max(0, Number(requestUrl.searchParams.get("retry") || 0));
+  const equalizerRequested = requestUrl.searchParams.get("eq") === "1";
   const orderedInstances = instances.map((_, i) => instances[(i + attempt) % instances.length]);
   const lookups = orderedInstances.map(async host => {
     const response = await fetch(`${host}/api/v1/videos/${id}`, {
@@ -48,10 +50,9 @@ export default async (req) => {
     const proxied = format.itag
       ? `${primary.host}/latest_version?id=${encodeURIComponent(id)}&itag=${encodeURIComponent(format.itag)}&local=true`
       : null;
-    return [
-      { ...format, proxied: false },
-      ...(proxied ? [{ ...format, url: proxied, proxied: true }] : [])
-    ];
+    const direct = { ...format, proxied: false };
+    const proxy = proxied ? { ...format, url: proxied, proxied: true } : null;
+    return equalizerRequested ? [...(proxy ? [proxy] : []), direct] : [direct, ...(proxy ? [proxy] : [])];
   });
   const seen = new Set();
   const audioCandidates = candidates.filter(x => {
