@@ -21,7 +21,7 @@ export default async (req) => {
     for (const endpoint of endpoints) {
       try {
         const response = await fetch(endpoint, {
-          headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
+          headers: { Accept: "application/json", "User-Agent": "UNBLOCKEDmusic/1.0" },
           signal: AbortSignal.timeout(6500)
         });
         if (!response.ok) continue;
