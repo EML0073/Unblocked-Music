@@ -49,8 +49,8 @@ export default async (req) => {
       ? `${primary.host}/latest_version?id=${encodeURIComponent(id)}&itag=${encodeURIComponent(format.itag)}&local=true`
       : null;
     return [
-      ...(proxied ? [{ ...format, url: proxied, proxied: true }] : []),
-      { ...format, proxied: false }
+      { ...format, proxied: false },
+      ...(proxied ? [{ ...format, url: proxied, proxied: true }] : [])
     ];
   });
   const seen = new Set();
