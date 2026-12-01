@@ -1,10 +1,9 @@
 const $=id=>document.getElementById(id);
 const uiLanguage=localStorage.getItem('musikea-language')||'es';
-const brandName='UNBLOCKEDmusic';
 const messages={
  es:{searching:'Buscando…',empty:'No hay resultados con esos filtros. Prueba otro género o idioma.',results:n=>n+' resultados. Selecciona una canción para abrirla en UNBLOCKEDmusic.',failed:'No se pudo completar la búsqueda.'},
  en:{searching:'Searching…',empty:'No results with these filters. Try another genre or language.',results:n=>n+' results. Select a song to open it in UNBLOCKEDmusic.',failed:'The search could not be completed.'},
- eu:{searching:'Bilatzen…',empty:'Ez dago emaitzarik iragazki hauekin. Saiatu beste genero edo hizkuntza batekin.',results:n=>'Emaitza '+n+'. Hautatu abesti bat UNBLOCKEDmusicn irekitzeko.',failed:'Ezin izan da bilaketa osatu.'}
+ eu:{searching:'Bilatzen…',empty:'Ez dago emaitzarik iragazki hauekin. Saiatu beste genero edo hizkuntza batekin.',results:n=>'Emaitza '+n+'. Hautatu abesti bat UNBLOCKEDmusic-en irekitzeko.',failed:'Ezin izan da bilaketa osatu.'}
 };
 const t=messages[uiLanguage]||messages.es;
 const labels={music:/- topic$|official audio|lyrics|lyric video|music video|audio oficial|videoclip/i,podcast:/podcast|episode|episodio|interview|entrevista|ep\.?\s?\d+/i};
