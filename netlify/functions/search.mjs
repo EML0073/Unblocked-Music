@@ -48,7 +48,7 @@ export default async (req) => {
 
 function classify(item) {
   const text = `${item.title || ""} ${item.author || ""} ${item.type || ""}`.toLowerCase();
-  if (/podcast|episode|episodio|ep\\.?\\s?\\d+|interview|entrevista/.test(text)) return "podcast";
+  if (/podcast|episode|episodio|ep\.?\s?\\d+|interview|entrevista/.test(text)) return "podcast";
   if (/- topic$/.test((item.author || "").toLowerCase()) || /official audio|lyrics|lyric video|music video|audio oficial|videoclip/.test(text)) return "music";
   return "video";
 }
