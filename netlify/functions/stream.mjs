@@ -9,57 +9,54 @@ export default async (req) => {
   const id = new URL(req.url).searchParams.get("id") || "";
   if (!/^[\w-]{11}$/.test(id)) return Response.json({ error: "Invalid YouTube video ID" }, { status: 400 });
 
-  const results = await Promise.all(instances.map(async host => {
-    try {
-      const response = await fetch(`${host}/api/v1/videos/${id}`, {
-        headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
-        signal: AbortSignal.timeout(7000)
-      });
-      if (!response.ok) return null;
-      const data = await response.json();
-      const formats = (data.adaptiveFormats || [])
-        .filter(f => (f.type || f.mimeType || "").toLowerCase().startsWith("audio") && f.url)
-        .map(f => ({
-          url: f.url,
-          type: f.type || f.mimeType || "",
-          bitrate: Number(f.bitrate || 0),
-          encoding: f.encoding || "",
-          host,
-          itag: String(f.itag || "")
-        }));
-      if (!formats.length) return null;
-      formats.sort((a, b) => {
-        const aOpus = /opus/i.test(a.type + " " + a.encoding) ? 1 : 0;
-        const bOpus = /opus/i.test(b.type + " " + b.encoding) ? 1 : 0;
-        return bOpus - aOpus || b.bitrate - a.bitrate;
-      });
-      return { host, data, formats };
-    } catch {
-      return null;
-    }
-  }));
+  const lookups = instances.map(async host => {
+    const response = await fetch(`${host}/api/v1/videos/${id}`, {
+      headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
+      signal: AbortSignal.timeout(5200)
+    });
+    if (!response.ok) throw new Error("Instance unavailable");
+    const data = await response.json();
+    const formats = (data.adaptiveFormats || [])
+      .filter(f => (f.type || f.mimeType || "").toLowerCase().startsWith("audio") && f.url)
+      .map(f => ({
+        url: f.url,
+        type: f.type || f.mimeType || "",
+        bitrate: Number(f.bitrate || 0),
+        encoding: f.encoding || "",
+        host,
+        itag: String(f.itag || "")
+      }));
+    if (!formats.length) throw new Error("No audio formats");
+    formats.sort((a, b) => {
+      const opusA = /opus/i.test(a.type + " " + a.encoding) ? 1 : 0;
+      const opusB = /opus/i.test(b.type + " " + b.encoding) ? 1 : 0;
+      return opusB - opusA || b.bitrate - a.bitrate;
+    });
+    return { host, data, formats };
+  });
 
-  const available = results.filter(Boolean);
-  if (!available.length) {
+  let primary;
+  try {
+    primary = await Promise.any(lookups);
+  } catch {
     return Response.json({ error: "Audio is currently unavailable. Try another track in a moment." }, { status: 503 });
   }
 
-  const primary = available[0];
-  const candidates = available.flatMap(x => x.formats.flatMap(format => {
+  const candidates = primary.formats.slice(0, 4).flatMap(format => {
     const proxied = format.itag
-      ? `${x.host}/latest_version?id=${encodeURIComponent(id)}&itag=${encodeURIComponent(format.itag)}&local=true`
+      ? `${primary.host}/latest_version?id=${encodeURIComponent(id)}&itag=${encodeURIComponent(format.itag)}&local=true`
       : null;
     return [
       ...(proxied ? [{ ...format, url: proxied, proxied: true }] : []),
       { ...format, proxied: false }
     ];
-  }));
+  });
   const seen = new Set();
   const audioCandidates = candidates.filter(x => {
     if (seen.has(x.url)) return false;
     seen.add(x.url);
     return true;
-  }).slice(0, 20);
+  }).slice(0, 8);
 
   return Response.json({
     id,
@@ -71,7 +68,7 @@ export default async (req) => {
     audioType: audioCandidates[0]?.type || "",
     audioCandidates,
     type: classify(primary.data)
-  }, { headers: { "Cache-Control": "no-store" } });
+  }, { headers: { "Cache-Control": "public, max-age=12, stale-while-revalidate=20" } });
 };
 
 function classify(data) {
