@@ -13,7 +13,7 @@ export default async (req) => {
     try {
       const response = await fetch(`${host}/api/v1/videos/${id}`, {
         headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
-        signal: AbortSignal.timeout(8500)
+        signal: AbortSignal.timeout(7000)
       });
       if (!response.ok) return null;
       const data = await response.json();
