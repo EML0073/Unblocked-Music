@@ -1,12 +1,12 @@
 [build]
   command = "rm -rf dist && mkdir -p dist && cp index.html explorar.html acerca.html privacidad.html dist/ && cp -R assets dist/assets"
   publish = "dist"
-  functions = "netlify/functions"
 
 [build.environment]
   NODE_VERSION = "22"
 
 [functions]
+  directory = "netlify/functions"
   node_bundler = "esbuild"
 
 [[redirects]]
