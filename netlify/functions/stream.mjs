@@ -15,7 +15,7 @@ export default async (req) => {
   const orderedInstances = instances.map((_, i) => instances[(i + attempt) % instances.length]);
   const lookups = orderedInstances.map(async host => {
     const response = await fetch(`${host}/api/v1/videos/${id}`, {
-      headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "UNBLOCKEDmusic/1.0" },
       signal: AbortSignal.timeout(5200)
     });
     if (!response.ok) throw new Error("Instance unavailable");
