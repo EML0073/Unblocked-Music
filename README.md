@@ -29,13 +29,20 @@ The search page and `explorar.html` support content type (music, podcasts and vi
 
 ## Deploy on Netlify
 
-1. Import `EML0073/Unblocked-Music` from GitHub in Netlify.
-2. Keep the build command empty.
-3. Set the publish directory to `.`.
-4. The repository's `netlify.toml` configures the serverless functions in `netlify/functions`.
-5. Deploy the site.
+The Netlify project is named `unblocked-music` and should be connected to the GitHub repository `EML0073/Unblocked-Music`, using `main` as the production branch and the repository root as the base directory.
 
-The audio resolver and search function use public Invidious-compatible instances. Those instances are third-party services and can become unavailable, change behavior, or restrict requests. A successful Netlify deployment does not guarantee every video will have a playable audio stream.
+The root `netlify.toml` is the source of truth for deployment settings:
+
+- Node.js 22 build environment.
+- A build command copies the four static HTML pages and the complete `assets/` directory into `dist/`.
+- Publish directory: `dist`.
+- Functions directory: `netlify/functions`, outside the published directory.
+- esbuild bundling for the four serverless functions.
+- Rewrites for `/api/search`, `/api/stream`, `/api/lyrics` and `/api/channel`.
+
+No build-time secrets or environment variables are currently required by the functions. Do not set the publish directory to `.` or override the build command in the Netlify UI: the file-based configuration takes precedence and keeps function source files out of the public output.
+
+Production deployments may remain paused by the Netlify account's credit limits; this configuration can still be prepared in GitHub without triggering a production deploy.
 
 ## Playback behavior
 
