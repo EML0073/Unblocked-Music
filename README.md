@@ -1,6 +1,6 @@
-# Musikea
+# UNBLOCKEDmusic
 
-Musikea is a YouTube search and listening interface.
+UNBLOCKEDmusic is a YouTube search and listening interface.
 
 ## Project structure
 
@@ -21,7 +21,7 @@ Musikea is a YouTube search and listening interface.
 - Audio stream lookup also races instances, prefers direct Opus/high-bitrate audio URLs, keeps a short-lived stream cache in the browser, and retries other instances if playback fails.
 - The YouTube iframe API is loaded only when the user switches from artwork to video. The HTML audio stream remains the only audible source; the YouTube video is muted and kept approximately synchronized, so changing the artwork/video view does not switch the audio track.
 - Lyrics are looked up in parallel from LRCLIB, LyricsPlus, Lyrics.ovh and available Invidious caption tracks. Synchronized lyrics are preferred, with plain lyrics as a fallback. Availability still depends on the song and third-party providers.
-- The settings page includes an optional three-band Web Audio equalizer (bass, mids, treble) with presets. It is disabled by default; enabling it activates audio processing on the next track and may depend on the stream host permitting cross-origin audio access.
+- The settings page includes an optional ten-band Web Audio equalizer (31 Hz–16 kHz), plus an independent Bass Boost control and ten sound presets. It is disabled by default; enabling it activates audio processing on the next track and may depend on the stream host permitting cross-origin audio access.
 
 ## Discovery filters
 
@@ -29,7 +29,7 @@ The search page and `explorar.html` support content type (music, podcasts and vi
 
 ## Deploy on Netlify
 
-1. Import `EML0073/musikea` from GitHub in Netlify.
+1. Import `EML0073/Unblocked-Music` from GitHub in Netlify.
 2. Keep the build command empty.
 3. Set the publish directory to `.`.
 4. The repository's `netlify.toml` configures the serverless functions in `netlify/functions`.
@@ -47,4 +47,4 @@ The audio resolver and search function use public Invidious-compatible instances
 
 ## Important
 
-Musikea is an independent interface and is not affiliated with YouTube or Invidious. Respect copyright, applicable law, and the terms of the services and content providers you use. The external instances are not controlled by Musikea.
+UNBLOCKEDmusic is an independent interface and is not affiliated with YouTube or Invidious. Respect copyright, applicable law, and the terms of the services and content providers you use. The external instances are not controlled by UNBLOCKEDmusic.
