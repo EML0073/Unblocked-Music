@@ -40,7 +40,7 @@ export default async (req) => {
         if (videos.length) return videos;
       } catch {}
     }
-    return null;
+    throw new Error('No videos returned by this instance');
   });
 
   try {
