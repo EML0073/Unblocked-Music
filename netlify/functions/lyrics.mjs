@@ -8,13 +8,14 @@ const memoryCache = new Map();
 
 export default async (req) => {
   const url = new URL(req.url);
-  const title = cleanTitle(url.searchParams.get("title") || "");
+  const rawTitle = url.searchParams.get("title") || "";
   const artist = (url.searchParams.get("artist") || "").replace(/\s+-\s+Topic$/i, "").trim();
+  const title = cleanTitle(rawTitle, artist);
   const videoId = url.searchParams.get("id") || "";
   const duration = Number(url.searchParams.get("duration") || 0);
   if (!title) return Response.json({ error: "Missing track title" }, { status: 400 });
 
-  const cacheKey = [title, artist, videoId].join("|").toLowerCase();
+  const cacheKey = [title, artist, videoId, duration].join("|").toLowerCase();
   const cached = memoryCache.get(cacheKey);
   if (cached && cached.until > Date.now()) return Response.json(cached.data, cacheHeaders);
 
@@ -47,8 +48,14 @@ function respond(key, data) {
 const cacheHeaders = { "Cache-Control": "public, max-age=21600, stale-while-revalidate=86400" };
 function delay(ms) { return new Promise(resolve => setTimeout(() => resolve(null), ms)); }
 
-function cleanTitle(value) {
-  return String(value).replace(/\s*[-|–]\s*(official\s*)?(audio|video|music video|lyric video|lyrics|visualizer|4k|hd).*$/i, "")
+function cleanTitle(value, artist = "") {
+  let title = String(value).trim();
+  if (artist) {
+    const lowerTitle = title.toLowerCase(), lowerArtist = artist.toLowerCase();
+    if (lowerTitle.startsWith(lowerArtist)) title = title.slice(artist.length).replace(/^\s*[-|–:]\s*/, "");
+    if (title.toLowerCase().endsWith(lowerArtist)) title = title.slice(0, -artist.length).replace(/\s*[-|–:]\s*$/, "");
+  }
+  return title.replace(/\s*[-|–]\s*(official\s*)?(audio|video|music video|lyric video|lyrics|visualizer|4k|hd).*$/i, "")
     .replace(/\s*\((official|lyrics?|audio|video|visualizer|hd|4k)[^)]*\)/ig, "")
     .replace(/\s*\[[^\]]*(official|lyrics?|audio|video|visualizer|hd|4k)[^\]]*\]/ig, "")
     .replace(/\s+/g, " ").trim();
@@ -138,7 +145,7 @@ async function youtubeCaptions(videoId) {
     const data = await fetchJson(`${host}/api/v1/captions/${videoId}`, 5000);
     const captions = data.captions || [];
     if (!captions.length) throw new Error("No captions");
-    const chosen = captions.find(x => /^en/i.test(x.languageCode || "")) || captions[0];
+    const chosen = captions.find(x => /lyrics|song/i.test(x.label || "")) || captions.find(x => /^en/i.test(x.languageCode || "")) || captions[0];
     const captionUrl = new URL(chosen.url, host).href;
     const response = await fetch(captionUrl, { headers: { "User-Agent": "Musikea/1.0" }, signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error("Caption fetch failed");
