@@ -15,6 +15,14 @@ Musikea is a YouTube search and listening interface.
 - `assets/js/pages.js`: shared translations for standalone pages.
 - `netlify/functions/`: serverless search, channel, stream and lyrics endpoints.
 
+## Performance and audio
+
+- Search requests race the configured Invidious-compatible instances and return the first usable result; recent queries are briefly cached.
+- Audio stream lookup also races instances, prefers direct Opus/high-bitrate audio URLs, keeps a short-lived stream cache in the browser, and retries other instances if playback fails.
+- The YouTube iframe API is loaded only when the user switches from artwork to video. The HTML audio stream remains the only audible source; the YouTube video is muted and kept approximately synchronized, so changing the artwork/video view does not switch the audio track.
+- Lyrics are looked up in parallel from LRCLIB, LyricsPlus, Lyrics.ovh and available Invidious caption tracks. Synchronized lyrics are preferred, with plain lyrics as a fallback. Availability still depends on the song and third-party providers.
+- The settings page includes an optional three-band Web Audio equalizer (bass, mids, treble) with presets. It is disabled by default; enabling it activates audio processing and may depend on the stream host permitting cross-origin audio access.
+
 ## Discovery filters
 
 The search page and `explorar.html` support content type (music, podcasts and videos), music genre, and language-oriented searches. Genre and language selections are added to the search terms sent to the Invidious-compatible search service. These providers do not consistently expose structured genre or language metadata for every result, so the filters guide the search rather than guarantee an exact metadata match. Content-type labels are also heuristic.
