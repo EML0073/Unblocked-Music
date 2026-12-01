@@ -7,28 +7,40 @@ const instances = [
 ];
 
 export default async (req) => {
-  const q = new URL(req.url).searchParams.get("q")?.trim();
+  const params = new URL(req.url).searchParams;
+  const q = params.get("q")?.trim();
+  const mode = params.get("mode") === "channel" ? "channel" : "video";
   if (!q) return Response.json({ error: "Missing search query" }, { status: 400 });
 
   for (const host of instances) {
     try {
-      const response = await fetch(`${host}/api/v1/search?q=${encodeURIComponent(q)}&type=video`, {
+      const response = await fetch(`${host}/api/v1/search?q=${encodeURIComponent(q)}&type=${mode}`, {
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(9000)
       });
       if (!response.ok) continue;
       const results = await response.json();
-      const items = results.filter(x => x.type === "video" && x.videoId).slice(0, 12).map(x => ({
-        id: x.videoId,
-        title: x.title || "Untitled",
-        author: x.author || "",
-        duration: x.lengthSeconds || 0,
-        thumbnail: `https://i.ytimg.com/vi/${x.videoId}/hqdefault.jpg`,
-        published: x.publishedText || "",
-        views: x.viewCount || 0,
-        type: classify(x)
-      }));
-      return Response.json({ results: items }, { headers: { "Cache-Control": "public, max-age=60" } });
+      const items = mode === "channel"
+        ? results.filter(x => x.type === "channel" && x.authorId).slice(0, 20).map(x => ({
+            id: x.authorId,
+            title: x.author || x.authorName || "YouTube channel",
+            author: x.author || x.authorName || "",
+            description: x.description || "",
+            subscribers: x.subCount || x.subscriberCount || 0,
+            thumbnail: x.authorThumbnails?.at(-1)?.url || x.authorThumbnails?.[0]?.url || "",
+            type: "channel"
+          }))
+        : results.filter(x => x.type === "video" && x.videoId).slice(0, 24).map(x => ({
+            id: x.videoId,
+            title: x.title || "Untitled",
+            author: x.author || "",
+            duration: x.lengthSeconds || 0,
+            thumbnail: `https://i.ytimg.com/vi/${x.videoId}/hqdefault.jpg`,
+            published: x.publishedText || "",
+            views: x.viewCount || 0,
+            type: classify(x)
+          }));
+      return Response.json({ results: items, mode }, { headers: { "Cache-Control": "public, max-age=60" } });
     } catch {}
   }
   return Response.json({ error: "Search services are temporarily unavailable. Try again shortly." }, { status: 503 });
@@ -36,7 +48,7 @@ export default async (req) => {
 
 function classify(item) {
   const text = `${item.title || ""} ${item.author || ""} ${item.type || ""}`.toLowerCase();
-  if (/podcast|episode|episodio|ep\.?\s?\d+|interview|entrevista/.test(text)) return "podcast";
+  if (/podcast|episode|episodio|ep\\.?\\s?\\d+|interview|entrevista/.test(text)) return "podcast";
   if (/- topic$/.test((item.author || "").toLowerCase()) || /official audio|lyrics|lyric video|music video|audio oficial|videoclip/.test(text)) return "music";
   return "video";
 }
