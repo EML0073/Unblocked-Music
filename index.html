@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090a0f">
 <title>Musikea — música para descubrir</title>
-<link rel="stylesheet" href="assets/css/musikea.css">
+<link rel="preconnect" href="https://invidious.schenkel.eti.br" crossorigin><link rel="preconnect" href="https://invidious.kemonomimi.nl" crossorigin><link rel="preconnect" href="https://inv.nadeko.net" crossorigin><link rel="preconnect" href="https://lrclib.net" crossorigin><link rel="preconnect" href="https://lyricsplus.prjktla.my.id" crossorigin><link rel="stylesheet" href="assets/css/musikea.css">
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
@@ -66,7 +66,7 @@
       <button type="button" data-language="es"><img src="https://flagcdn.com/w40/es.png" alt="">Español</button>
       <button type="button" data-language="eu"><img src="https://upload.wikimedia.org/wikipedia/commons/2/2d/Flag_of_the_Basque_Country.svg" alt="">Euskara</button>
     </div></div>
-    <div class="setting"><strong>Reproducción</strong><p>El reproductor de audio se mantiene en la parte inferior mientras navegas.</p></div>
+    <div class="setting"><strong>Reproducción</strong><p>El reproductor de audio se mantiene en la parte inferior mientras navegas.</p></div><div class="setting eq-setting"><strong>Ecualizador</strong><p>Personaliza el sonido de la música que reproduces.</p><div class="eq-toggle"><label for="eqEnabled">Activar ecualizador</label><input id="eqEnabled" type="checkbox"></div><label class="eq-preset-label" for="eqPreset">Preajuste</label><select id="eqPreset" class="eq-preset"><option value="flat">Plano</option><option value="bass">Graves</option><option value="vocal">Voces</option><option value="treble">Agudos</option><option value="warm">Cálido</option><option value="clear">Nítido</option></select><div class="eq-band"><label for="eqBass">Graves <output id="eqBassValue">0 dB</output></label><input id="eqBass" type="range" min="-12" max="12" step="1" value="0"></div><div class="eq-band"><label for="eqMid">Medios <output id="eqMidValue">0 dB</output></label><input id="eqMid" type="range" min="-12" max="12" step="1" value="0"></div><div class="eq-band"><label for="eqTreble">Agudos <output id="eqTrebleValue">0 dB</output></label><input id="eqTreble" type="range" min="-12" max="12" step="1" value="0"></div><button type="button" class="text-btn" id="eqReset">Restablecer</button></div>
     <div class="setting"><strong>Informar de un error</strong><p>Envía un informe directamente al equipo de Musikea para ayudar a corregir fallos.</p><button class="text-btn" id="openErrorReport">Informar de un error</button><small id="reportStatus" class="report-status" aria-live="polite"></small></div>
     <div class="setting"><strong>Privacidad y datos</strong><p>Favoritos, playlists e historial se guardan en este navegador, no en una cuenta.</p><button class="text-btn" id="clearHistory">Borrar historial de escucha</button></div>
     <div class="setting"><strong>Acerca de Musikea</strong><p>La búsqueda y las fuentes de audio dependen de servicios externos y pueden variar en disponibilidad.</p></div>
