@@ -21,7 +21,7 @@ Musikea is a YouTube search and listening interface.
 - Audio stream lookup also races instances, prefers direct Opus/high-bitrate audio URLs, keeps a short-lived stream cache in the browser, and retries other instances if playback fails.
 - The YouTube iframe API is loaded only when the user switches from artwork to video. The HTML audio stream remains the only audible source; the YouTube video is muted and kept approximately synchronized, so changing the artwork/video view does not switch the audio track.
 - Lyrics are looked up in parallel from LRCLIB, LyricsPlus, Lyrics.ovh and available Invidious caption tracks. Synchronized lyrics are preferred, with plain lyrics as a fallback. Availability still depends on the song and third-party providers.
-- The settings page includes an optional three-band Web Audio equalizer (bass, mids, treble) with presets. It is disabled by default; enabling it activates audio processing and may depend on the stream host permitting cross-origin audio access.
+- The settings page includes an optional three-band Web Audio equalizer (bass, mids, treble) with presets. It is disabled by default; enabling it activates audio processing on the next track and may depend on the stream host permitting cross-origin audio access.
 
 ## Discovery filters
 
