@@ -9,7 +9,7 @@ const instances = [
 export default async (req) => {
   const params = new URL(req.url).searchParams;
   const id = params.get("id")?.trim();
-  if (!id || !/^[\\w-]+$/.test(id)) return Response.json({ error: "Invalid channel ID" }, { status: 400 });
+  if (!id || !/^[\w-]+$/.test(id)) return Response.json({ error: "Invalid channel ID" }, { status: 400 });
 
   for (const host of instances) {
     try {
