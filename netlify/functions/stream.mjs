@@ -9,7 +9,9 @@ export default async (req) => {
   const id = new URL(req.url).searchParams.get("id") || "";
   if (!/^[\w-]{11}$/.test(id)) return Response.json({ error: "Invalid YouTube video ID" }, { status: 400 });
 
-  const lookups = instances.map(async host => {
+  const attempt = Math.max(0, Number(new URL(req.url).searchParams.get("retry") || 0));
+  const orderedInstances = instances.map((_, i) => instances[(i + attempt) % instances.length]);
+  const lookups = orderedInstances.map(async host => {
     const response = await fetch(`${host}/api/v1/videos/${id}`, {
       headers: { Accept: "application/json", "User-Agent": "Musikea/1.0" },
       signal: AbortSignal.timeout(5200)
