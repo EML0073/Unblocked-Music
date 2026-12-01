@@ -24,7 +24,8 @@ export default async (req) => {
           type: f.type || f.mimeType || "",
           bitrate: Number(f.bitrate || 0),
           encoding: f.encoding || "",
-          host
+          host,
+          itag: String(f.itag || "")
         }));
       if (!formats.length) return null;
       formats.sort((a, b) => {
@@ -44,13 +45,21 @@ export default async (req) => {
   }
 
   const primary = available[0];
-  const candidates = available.flatMap(x => x.formats);
+  const candidates = available.flatMap(x => x.formats.flatMap(format => {
+    const proxied = format.itag
+      ? `${x.host}/latest_version?id=${encodeURIComponent(id)}&itag=${encodeURIComponent(format.itag)}&local=true`
+      : null;
+    return [
+      ...(proxied ? [{ ...format, url: proxied, proxied: true }] : []),
+      { ...format, proxied: false }
+    ];
+  }));
   const seen = new Set();
   const audioCandidates = candidates.filter(x => {
     if (seen.has(x.url)) return false;
     seen.add(x.url);
     return true;
-  }).slice(0, 12);
+  }).slice(0, 20);
 
   return Response.json({
     id,
