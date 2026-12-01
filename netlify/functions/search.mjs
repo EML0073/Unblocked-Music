@@ -23,7 +23,7 @@ export default async (req) => {
         title: x.title || "Untitled",
         author: x.author || "",
         duration: x.lengthSeconds || 0,
-        thumbnail: x.videoThumbnails?.find(t => t.quality === "high")?.url || `https://i.ytimg.com/vi/${x.videoId}/hqdefault.jpg`,
+        thumbnail: `https://i.ytimg.com/vi/${x.videoId}/hqdefault.jpg`,
         published: x.publishedText || "",
         views: x.viewCount || 0,
         type: classify(x)
