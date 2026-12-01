@@ -21,8 +21,8 @@ export default async (req) => {
       if (!response.ok) continue;
       const results = await response.json();
       const items = mode === "channel"
-        ? results.filter(x => x.type === "channel" && x.authorId).slice(0, 20).map(x => ({
-            id: x.authorId,
+        ? results.filter(x => x.type === "channel" && (x.authorId || x.channelId || x.id)).slice(0, 20).map(x => ({
+            id: normalizeChannelId(x.authorId || x.channelId || x.id),
             title: x.author || x.authorName || "YouTube channel",
             author: x.author || x.authorName || "",
             description: x.description || "",
@@ -45,6 +45,13 @@ export default async (req) => {
   }
   return Response.json({ error: "Search services are temporarily unavailable. Try again shortly." }, { status: 503 });
 };
+
+function normalizeChannelId(value) {
+  const raw = String(value || "").trim();
+  const urlMatch = raw.match(/(?:youtube\\.com)?\\/(?:channel\\/)?(@[\\w.-]+|UC[\\w-]+)/i);
+  if (urlMatch) return urlMatch[1];
+  return raw.replace(/^\\/+|\\/+$/g, "").replace(/^channel\\//i, "");
+}
 
 function classify(item) {
   const text = `${item.title || ""} ${item.author || ""} ${item.type || ""}`.toLowerCase();
